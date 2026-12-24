@@ -1,0 +1,106 @@
+:root {
+  --bg: #07111c;
+  --panel: rgba(9, 28, 46, 0.88);
+  --line: rgba(92, 186, 214, 0.32);
+  --text: #d7e8f4;
+  --muted: #8eafc3;
+  --cyan: #5ce1ff;
+  --amber: #ffc56a;
+  --ok: #5dffa8;
+  --bad: #ff7d8d;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: var(--text);
+  font-family: "Microsoft YaHei", "Segoe UI", sans-serif;
+  background:
+    radial-gradient(900px 420px at 8% -10%, rgba(40, 120, 170, 0.28), transparent 60%),
+    linear-gradient(180deg, #08131f 0%, #0b1c2c 42%, #08141f 100%);
+}
+.top, .kpis, .grid, .bottom { padding-left: 16px; padding-right: 16px; }
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding-top: 16px;
+}
+.eyebrow { margin: 0; letter-spacing: 0.18em; color: var(--cyan); font-size: 12px; }
+h1 { margin: 4px 0 0; font-size: 28px; font-weight: 700; }
+h2 { margin: 0 0 4px; font-size: 16px; }
+.top-side { text-align: right; color: var(--muted); }
+.live-dot::before {
+  content: "";
+  display: inline-block;
+  width: 8px; height: 8px; margin-right: 6px; border-radius: 50%;
+  background: var(--ok); box-shadow: 0 0 8px var(--ok);
+}
+.kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
+.kpi, .panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  min-width: 0;
+}
+.kpi { padding: 12px 14px; }
+.kpi span { color: var(--muted); font-size: 12px; }
+.kpi b { display: block; margin-top: 6px; font-size: 26px; color: var(--cyan); font-variant-numeric: tabular-nums; }
+.grid, .bottom { display: grid; gap: 12px; margin-top: 12px; }
+.grid { grid-template-columns: minmax(0, 320px) minmax(0, 1fr) minmax(0, 340px); }
+.bottom { grid-template-columns: minmax(0, 320px) minmax(0, 1fr) minmax(0, 280px); margin-bottom: 12px; }
+.panel { padding: 12px; }
+.hint { margin: 0 0 6px; color: var(--muted); font-size: 12px; }
+.chart { height: 320px; }
+.chart.short { height: 168px; }
+.chart.tiny { height: 150px; }
+.live-head, .tools { display: flex; align-items: center; gap: 8px; }
+.live-head { justify-content: space-between; flex-wrap: wrap; }
+select, button {
+  background: #0e2436;
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font: inherit;
+  cursor: pointer;
+}
+button:hover { border-color: var(--cyan); }
+button.ghost { color: var(--muted); }
+.stage {
+  margin-top: 10px;
+  min-height: 360px;
+  border-radius: 10px;
+  background: #061018;
+  border: 1px dashed rgba(92, 186, 214, 0.25);
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  padding: 8px;
+}
+.stage.compare { grid-template-columns: 1fr 1fr; }
+.stage img { width: 100%; max-height: 420px; object-fit: contain; background: #040b12; border-radius: 8px; }
+.placeholder { color: var(--muted); align-self: center; justify-self: center; padding: 24px; }
+.card { background: #081826; border-radius: 8px; padding: 8px; }
+.card p { margin: 6px 0 0; font-size: 13px; line-height: 1.5; }
+.card strong { color: var(--cyan); font-size: 18px; letter-spacing: 0.04em; }
+.ok { color: var(--ok); }
+.bad { color: var(--bad); }
+.table-wrap { overflow: auto; max-height: 280px; max-width: 100%; }
+table { width: 100%; border-collapse: collapse; font-size: 12px; }
+th, td { padding: 6px 8px; border-bottom: 1px solid rgba(120, 180, 210, 0.15); text-align: right; white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+th { color: var(--muted); font-weight: 600; }
+.gallery, .pairs { display: flex; flex-wrap: wrap; gap: 8px; }
+.gallery button, .pairs figure {
+  padding: 0; border: 1px solid transparent; background: #061018; border-radius: 8px; overflow: hidden; width: 86px;
+}
+.gallery img, .pairs img { display: block; width: 86px; height: 64px; object-fit: cover; }
+.pairs figure { width: 148px; margin: 0; }
+.pairs img { width: 148px; height: 72px; }
+.pairs figcaption { font-size: 11px; color: var(--muted); padding: 4px; }
+footer { color: var(--muted); font-size: 12px; text-align: center; padding: 4px 16px 16px; }
+@media (max-width: 1100px) {
+  .kpis, .grid, .bottom { grid-template-columns: 1fr; }
+  .stage.compare { grid-template-columns: 1fr; }
+}

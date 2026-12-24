@@ -1,0 +1,61 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+.venv/
+venv/
+env/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+
+# IDE / OS
+.idea/
+.vscode/
+.cursor/
+*.swp
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# 原始数据和下载包，体积过大，不上传 GitHub
+data/ccpd_raw/
+data/ccpd_30k/
+data/ccpd_test_1k/
+data/downloads/
+data/*.zip
+data/*.tar
+data/*.tar.xz
+data/*.7z
+
+# 清洗、划分、增强后的训练产物
+data/processed/
+data/results_stage3.json
+data/*.log
+data/train_full.log
+
+# 调试图片和中间日志
+data/processed/debug_*/
+debug_*/
+
+# 训练权重和运行目录
+models/
+runs/
+*.pt
+*.pth
+*.onnx
+*.joblib
+*.pkl
+
+# Ultralytics 预训练权重，首次训练时会自动下载
+yolov8n.pt
+
+# 参考文献仓库体积较大，README 中保留官方地址
+CCPD-master/
+
+# 本地联接和临时文件
+lprdata/
+*.tmp
+*.bak

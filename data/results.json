@@ -1,0 +1,583 @@
+{
+  "project": "车牌识别检测智慧大屏",
+  "dataset": {
+    "name": "CCPD 2019",
+    "source": "CCPD 2019（参考文献 https://github.com/detectRecog/CCPD ；图片来自 Hugging Face zenitsu09/ccpd-subset-30k，并合并已有 ccpd_test_1k）",
+    "reference": "https://github.com/detectRecog/CCPD",
+    "groups": {
+      "base": "标准场景（CCPD-Base）",
+      "complex": "复杂场景（模糊、倾斜、天气、旋转、远近、过曝、新能源等）"
+    }
+  },
+  "preprocess": {
+    "source": "CCPD 2019（参考文献 https://github.com/detectRecog/CCPD ；图片来自 Hugging Face zenitsu09/ccpd-subset-30k，并合并已有 ccpd_test_1k）",
+    "raw": 31000,
+    "removed": {
+      "duplicate": 489,
+      "bad_label": 478,
+      "unreadable": 2
+    },
+    "removed_total": 969,
+    "clean": 30031,
+    "clean_splits": {
+      "train": 21023,
+      "val": 3002,
+      "test": 6006
+    },
+    "splits": {
+      "train": 21023,
+      "val": 3002,
+      "test": 6006
+    },
+    "train_cap": null,
+    "val_cap": null,
+    "test_cap": null,
+    "augmented": 21023,
+    "by_subset": {
+      "CCPD-Base 标准": 15482,
+      "CCPD-Blur 模糊": 1901,
+      "CCPD-Challenge 挑战": 4064,
+      "CCPD-DB 过曝过暗": 1008,
+      "CCPD-FN 远近": 1785,
+      "CCPD-Green 新能源": 1213,
+      "CCPD-Rotate 旋转": 1042,
+      "CCPD-Tilt 倾斜": 2495,
+      "CCPD-Weather 天气": 1041
+    },
+    "methods": [
+      "MD5 去重",
+      "无法解码图像剔除",
+      "CCPD 文件名标注合法性检查",
+      "越界框与过小车牌剔除",
+      "亮度与对比度扰动",
+      "高斯模糊",
+      "高斯噪声"
+    ],
+    "note": "水平翻转未使用，避免车牌字符被镜像。增强只进入训练集。本轮使用清洗后的全部分层划分。"
+  },
+  "charcnn": {
+    "train_seconds": 3666.2019886999988,
+    "val_char_accuracy": 0.8720447914202349,
+    "val_exact_accuracy": null,
+    "train_samples": 896567
+  },
+  "corners": {
+    "train_seconds": 1271.0509746999996,
+    "val_mae": 0.01262430253593872,
+    "train_samples": 21023,
+    "epochs": 12
+  },
+  "hog": {
+    "train_seconds": 138.20080840000082,
+    "threshold": 1.6,
+    "val_detect_f1": 0.5343197698314838,
+    "samples": 105115
+  },
+  "yolo": {
+    "train_seconds": 12566.482591400001,
+    "epochs": 10,
+    "imgsz": 416,
+    "weights": "E:\\lprdata\\models\\yolov8n_plate.pt",
+    "conf": 0.5,
+    "val_detect_f1": 0.9993339993339994
+  },
+  "algorithms": {
+    "yolov8_crnn": {
+      "name": "yolov8_crnn",
+      "display": "YOLOv8 + CornerNet + CharCNN",
+      "train_seconds": 16232.6845801,
+      "detector_train_seconds": 12566.482591400001,
+      "crnn_train_seconds": 3666.2019886999988,
+      "infer_ms": 22.79301391941419,
+      "detect_ms": 13.601594788544382,
+      "recog_ms": 9.191419130869866,
+      "detection": {
+        "accuracy": 0.9975024975024975,
+        "precision": 0.9978347768154564,
+        "recall": 0.9975024975024975,
+        "f1": 0.99766860949209
+      },
+      "end2end": {
+        "accuracy": 0.7624042624042624,
+        "precision": 0.7626582278481012,
+        "recall": 0.7624042624042624,
+        "f1": 0.7625312239800165
+      },
+      "char_accuracy": 0.9662658769801661,
+      "by_group": {
+        "base": {
+          "images": 3096,
+          "detection": {
+            "accuracy": 1.0,
+            "precision": 0.9996771068776235,
+            "recall": 1.0,
+            "f1": 0.9998385273696109
+          },
+          "end2end": {
+            "accuracy": 0.8427002583979328,
+            "precision": 0.8424281562802712,
+            "recall": 0.8427002583979328,
+            "f1": 0.8425641853705798
+          },
+          "char_accuracy": 0.994416758951642,
+          "infer_ms": 22.601721705426883,
+          "detect_ms": 13.42672648578777,
+          "recog_ms": 9.1749952196391
+        },
+        "complex": {
+          "images": 2910,
+          "detection": {
+            "accuracy": 0.9948453608247423,
+            "precision": 0.9958720330237358,
+            "recall": 0.9948453608247423,
+            "f1": 0.995358432181537
+          },
+          "end2end": {
+            "accuracy": 0.6769759450171822,
+            "precision": 0.6776745786033712,
+            "recall": 0.6769759450171822,
+            "f1": 0.6773250816572116
+          },
+          "char_accuracy": 0.9363156602847315,
+          "infer_ms": 22.996533058419296,
+          "detect_ms": 13.787640240549276,
+          "recog_ms": 9.208892817870025
+        }
+      },
+      "by_subset": {
+        "ccpd_challenge": {
+          "name": "CCPD-Challenge 挑战",
+          "images": 813,
+          "detection": {
+            "accuracy": 0.998769987699877,
+            "precision": 0.998769987699877,
+            "recall": 0.998769987699877,
+            "f1": 0.998769987699877
+          },
+          "end2end": {
+            "accuracy": 0.6494464944649446,
+            "precision": 0.6494464944649446,
+            "recall": 0.6494464944649446,
+            "f1": 0.6494464944649446
+          },
+          "char_accuracy": 0.9344579160077299,
+          "infer_ms": 24.304396186961892,
+          "detect_ms": 14.841525584255706,
+          "recog_ms": 9.462870602706202
+        },
+        "ccpd_green": {
+          "name": "CCPD-Green 新能源",
+          "images": 243,
+          "detection": {
+            "accuracy": 0.9835390946502057,
+            "precision": 1.0,
+            "recall": 0.9835390946502057,
+            "f1": 0.9917012448132779
+          },
+          "end2end": {
+            "accuracy": 0.8641975308641975,
+            "precision": 0.8786610878661087,
+            "recall": 0.8641975308641975,
+            "f1": 0.8713692946058091
+          },
+          "char_accuracy": 0.9516460905349794,
+          "infer_ms": 23.154544032921752,
+          "detect_ms": 13.746039506171703,
+          "recog_ms": 9.408504526750045
+        },
+        "ccpd_fn": {
+          "name": "CCPD-FN 远近",
+          "images": 357,
+          "detection": {
+            "accuracy": 0.988795518207283,
+            "precision": 0.988795518207283,
+            "recall": 0.988795518207283,
+            "f1": 0.988795518207283
+          },
+          "end2end": {
+            "accuracy": 0.7226890756302521,
+            "precision": 0.7226890756302521,
+            "recall": 0.7226890756302521,
+            "f1": 0.7226890756302521
+          },
+          "char_accuracy": 0.9487795118047211,
+          "infer_ms": 22.262721568627335,
+          "detect_ms": 13.251089355742637,
+          "recog_ms": 9.011632212884715
+        },
+        "ccpd_blur": {
+          "name": "CCPD-Blur 模糊",
+          "images": 380,
+          "detection": {
+            "accuracy": 0.9973684210526316,
+            "precision": 0.9921465968586387,
+            "recall": 0.9973684210526316,
+            "f1": 0.9947506561679791
+          },
+          "end2end": {
+            "accuracy": 0.4842105263157895,
+            "precision": 0.4816753926701571,
+            "recall": 0.4842105263157895,
+            "f1": 0.48293963254593175
+          },
+          "char_accuracy": 0.8744360902255636,
+          "infer_ms": 21.631674473682285,
+          "detect_ms": 12.853148947366469,
+          "recog_ms": 8.77852552631581
+        },
+        "ccpd_base": {
+          "name": "CCPD-Base 标准",
+          "images": 3096,
+          "detection": {
+            "accuracy": 1.0,
+            "precision": 0.9996771068776235,
+            "recall": 1.0,
+            "f1": 0.9998385273696109
+          },
+          "end2end": {
+            "accuracy": 0.8427002583979328,
+            "precision": 0.8424281562802712,
+            "recall": 0.8427002583979328,
+            "f1": 0.8425641853705798
+          },
+          "char_accuracy": 0.994416758951642,
+          "infer_ms": 22.601721705426883,
+          "detect_ms": 13.42672648578777,
+          "recog_ms": 9.1749952196391
+        },
+        "ccpd_db": {
+          "name": "CCPD-DB 过曝过暗",
+          "images": 202,
+          "detection": {
+            "accuracy": 0.9851485148514851,
+            "precision": 0.9900497512437811,
+            "recall": 0.9851485148514851,
+            "f1": 0.9875930521091811
+          },
+          "end2end": {
+            "accuracy": 0.32673267326732675,
+            "precision": 0.3283582089552239,
+            "recall": 0.32673267326732675,
+            "f1": 0.3275434243176179
+          },
+          "char_accuracy": 0.8578500707213587,
+          "infer_ms": 22.55918663366254,
+          "detect_ms": 13.457210891087948,
+          "recog_ms": 9.10197574257459
+        },
+        "ccpd_weather": {
+          "name": "CCPD-Weather 天气",
+          "images": 208,
+          "detection": {
+            "accuracy": 1.0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "end2end": {
+            "accuracy": 0.9038461538461539,
+            "precision": 0.9038461538461539,
+            "recall": 0.9038461538461539,
+            "f1": 0.9038461538461539
+          },
+          "char_accuracy": 0.9903846153846155,
+          "infer_ms": 22.92195865384654,
+          "detect_ms": 13.66751874999859,
+          "recog_ms": 9.254439903847956
+        },
+        "ccpd_tilt": {
+          "name": "CCPD-Tilt 倾斜",
+          "images": 499,
+          "detection": {
+            "accuracy": 0.9959919839679359,
+            "precision": 0.9959919839679359,
+            "recall": 0.9959919839679359,
+            "f1": 0.9959919839679359
+          },
+          "end2end": {
+            "accuracy": 0.7294589178356713,
+            "precision": 0.7294589178356713,
+            "recall": 0.7294589178356713,
+            "f1": 0.7294589178356713
+          },
+          "char_accuracy": 0.9607787002576564,
+          "infer_ms": 22.64230160320863,
+          "detect_ms": 13.431071142284486,
+          "recog_ms": 9.211230460924137
+        },
+        "ccpd_rotate": {
+          "name": "CCPD-Rotate 旋转",
+          "images": 208,
+          "detection": {
+            "accuracy": 1.0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "end2end": {
+            "accuracy": 0.8269230769230769,
+            "precision": 0.8269230769230769,
+            "recall": 0.8269230769230769,
+            "f1": 0.8269230769230769
+          },
+          "char_accuracy": 0.980769230769231,
+          "infer_ms": 22.802035576922894,
+          "detect_ms": 13.641561057692542,
+          "recog_ms": 9.160474519230359
+        }
+      }
+    },
+    "hogsvm_crnn": {
+      "name": "hogsvm_crnn",
+      "display": "HOG-SVM + CornerNet + CharCNN",
+      "train_seconds": 3804.4027970999996,
+      "detector_train_seconds": 138.20080840000082,
+      "crnn_train_seconds": 3666.2019886999988,
+      "infer_ms": 18.001572960373558,
+      "detect_ms": 12.207541774892164,
+      "recog_ms": 5.794031185481383,
+      "detection": {
+        "accuracy": 0.45504495504495507,
+        "precision": 0.7286057051452945,
+        "recall": 0.45504495504495507,
+        "f1": 0.560213180280824
+      },
+      "end2end": {
+        "accuracy": 0.3344988344988345,
+        "precision": 0.5355905091975474,
+        "recall": 0.3344988344988345,
+        "f1": 0.4118069078610228
+      },
+      "char_accuracy": 0.4733956519670794,
+      "by_group": {
+        "base": {
+          "images": 3096,
+          "detection": {
+            "accuracy": 0.6392118863049095,
+            "precision": 0.7570772762050497,
+            "recall": 0.6392118863049095,
+            "f1": 0.6931698774080561
+          },
+          "end2end": {
+            "accuracy": 0.48223514211886304,
+            "precision": 0.5711553175210405,
+            "recall": 0.48223514211886304,
+            "f1": 0.5229422066549912
+          },
+          "char_accuracy": 0.658822443706165,
+          "infer_ms": 20.158874773902625,
+          "detect_ms": 12.356501324289615,
+          "recog_ms": 7.8023734496129915
+        },
+        "complex": {
+          "images": 2910,
+          "detection": {
+            "accuracy": 0.259106529209622,
+            "precision": 0.6631486367634125,
+            "recall": 0.259106529209622,
+            "f1": 0.3726216950827774
+          },
+          "end2end": {
+            "accuracy": 0.177319587628866,
+            "precision": 0.45382585751978893,
+            "recall": 0.177319587628866,
+            "f1": 0.25500370644922166
+          },
+          "char_accuracy": 0.27611683848797347,
+          "infer_ms": 15.706381752577506,
+          "detect_ms": 12.049061099656935,
+          "recog_ms": 3.657320652920548
+        }
+      },
+      "by_subset": {
+        "ccpd_challenge": {
+          "name": "CCPD-Challenge 挑战",
+          "images": 813,
+          "detection": {
+            "accuracy": 0.34440344403444034,
+            "precision": 0.7,
+            "recall": 0.34440344403444034,
+            "f1": 0.4616652926628194
+          },
+          "end2end": {
+            "accuracy": 0.1968019680196802,
+            "precision": 0.4,
+            "recall": 0.1968019680196802,
+            "f1": 0.26380873866446825
+          },
+          "char_accuracy": 0.3484449130205587,
+          "infer_ms": 16.634966912669704,
+          "detect_ms": 11.948864944650493,
+          "recog_ms": 4.686101968019221
+        },
+        "ccpd_green": {
+          "name": "CCPD-Green 新能源",
+          "images": 243,
+          "detection": {
+            "accuracy": 0.345679012345679,
+            "precision": 0.4883720930232558,
+            "recall": 0.345679012345679,
+            "f1": 0.40481927710843374
+          },
+          "end2end": {
+            "accuracy": 0.3045267489711934,
+            "precision": 0.43023255813953487,
+            "recall": 0.3045267489711934,
+            "f1": 0.3566265060240964
+          },
+          "char_accuracy": 0.4094650205761317,
+          "infer_ms": 19.307046090534527,
+          "detect_ms": 12.629854320987263,
+          "recog_ms": 6.6771917695472975
+        },
+        "ccpd_fn": {
+          "name": "CCPD-FN 远近",
+          "images": 357,
+          "detection": {
+            "accuracy": 0.3333333333333333,
+            "precision": 0.815068493150685,
+            "recall": 0.3333333333333333,
+            "f1": 0.4731610337972167
+          },
+          "end2end": {
+            "accuracy": 0.23529411764705882,
+            "precision": 0.5753424657534246,
+            "recall": 0.23529411764705882,
+            "f1": 0.33399602385685884
+          },
+          "char_accuracy": 0.3377350940376151,
+          "infer_ms": 16.287110364149704,
+          "detect_ms": 12.453046778715292,
+          "recog_ms": 3.8340635854344005
+        },
+        "ccpd_blur": {
+          "name": "CCPD-Blur 模糊",
+          "images": 380,
+          "detection": {
+            "accuracy": 0.23421052631578948,
+            "precision": 0.712,
+            "recall": 0.23421052631578948,
+            "f1": 0.3524752475247525
+          },
+          "end2end": {
+            "accuracy": 0.14210526315789473,
+            "precision": 0.432,
+            "recall": 0.14210526315789473,
+            "f1": 0.21386138613861386
+          },
+          "char_accuracy": 0.2398496240601504,
+          "infer_ms": 13.615651315788728,
+          "detect_ms": 10.77010736842187,
+          "recog_ms": 2.845543947366848
+        },
+        "ccpd_base": {
+          "name": "CCPD-Base 标准",
+          "images": 3096,
+          "detection": {
+            "accuracy": 0.6392118863049095,
+            "precision": 0.7570772762050497,
+            "recall": 0.6392118863049095,
+            "f1": 0.6931698774080561
+          },
+          "end2end": {
+            "accuracy": 0.48223514211886304,
+            "precision": 0.5711553175210405,
+            "recall": 0.48223514211886304,
+            "f1": 0.5229422066549912
+          },
+          "char_accuracy": 0.658822443706165,
+          "infer_ms": 20.158874773902625,
+          "detect_ms": 12.356501324289615,
+          "recog_ms": 7.8023734496129915
+        },
+        "ccpd_db": {
+          "name": "CCPD-DB 过曝过暗",
+          "images": 202,
+          "detection": {
+            "accuracy": 0.23267326732673269,
+            "precision": 0.6911764705882353,
+            "recall": 0.23267326732673269,
+            "f1": 0.34814814814814815
+          },
+          "end2end": {
+            "accuracy": 0.13366336633663367,
+            "precision": 0.39705882352941174,
+            "recall": 0.13366336633663367,
+            "f1": 0.19999999999999998
+          },
+          "char_accuracy": 0.24964639321074963,
+          "infer_ms": 14.015209900988042,
+          "detect_ms": 10.781821287128926,
+          "recog_ms": 3.233388613859116
+        },
+        "ccpd_weather": {
+          "name": "CCPD-Weather 天气",
+          "images": 208,
+          "detection": {
+            "accuracy": 0.6009615384615384,
+            "precision": 0.7716049382716049,
+            "recall": 0.6009615384615384,
+            "f1": 0.6756756756756757
+          },
+          "end2end": {
+            "accuracy": 0.5240384615384616,
+            "precision": 0.6728395061728395,
+            "recall": 0.5240384615384616,
+            "f1": 0.5891891891891892
+          },
+          "char_accuracy": 0.6366758241758246,
+          "infer_ms": 19.812112019231165,
+          "detect_ms": 12.56989182692163,
+          "recog_ms": 7.242220192309536
+        },
+        "ccpd_tilt": {
+          "name": "CCPD-Tilt 倾斜",
+          "images": 499,
+          "detection": {
+            "accuracy": 0.018036072144288578,
+            "precision": 0.225,
+            "recall": 0.018036072144288578,
+            "f1": 0.03339517625231911
+          },
+          "end2end": {
+            "accuracy": 0.014028056112224449,
+            "precision": 0.175,
+            "recall": 0.014028056112224449,
+            "f1": 0.02597402597402597
+          },
+          "char_accuracy": 0.03778986544517606,
+          "infer_ms": 13.369695190380117,
+          "detect_ms": 12.616641482965413,
+          "recog_ms": 0.7530537074146965
+        },
+        "ccpd_rotate": {
+          "name": "CCPD-Rotate 旋转",
+          "images": 208,
+          "detection": {
+            "accuracy": 0.004807692307692308,
+            "precision": 0.041666666666666664,
+            "recall": 0.004807692307692308,
+            "f1": 0.008620689655172414
+          },
+          "end2end": {
+            "accuracy": 0.004807692307692308,
+            "precision": 0.041666666666666664,
+            "recall": 0.004807692307692308,
+            "f1": 0.008620689655172414
+          },
+          "char_accuracy": 0.03502747252747252,
+          "infer_ms": 13.835649519229502,
+          "detect_ms": 12.75354807692198,
+          "recog_ms": 1.0821014423075217
+        }
+      }
+    }
+  },
+  "recognizer": {
+    "train_seconds": 3666.2019886999988,
+    "val_char_accuracy": 0.8720447914202349,
+    "val_exact_accuracy": null,
+    "train_samples": 896567,
+    "recognizer": "CharCNN+CornerNet"
+  }
+}

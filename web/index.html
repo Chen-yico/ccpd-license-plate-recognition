@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>车牌识别检测智慧大屏</title>
+  <link rel="stylesheet" href="/static/style.css?v=4" />
+</head>
+<body>
+  <header class="top">
+    <div>
+      <p class="eyebrow">大数据实训 · 车牌识别检测</p>
+      <h1>车牌识别检测智慧大屏</h1>
+    </div>
+    <div class="top-side">
+      <span class="live-dot" id="status">系统待连接</span>
+      <time id="clock"></time>
+    </div>
+  </header>
+
+  <section class="kpis" id="kpis"></section>
+
+  <section class="grid">
+    <article class="panel">
+      <h2>数据集对比</h2>
+      <p class="hint">CCPD-Base 标准场景与模糊、倾斜、天气等复杂子集</p>
+      <div id="chart-dataset" class="chart"></div>
+    </article>
+
+    <article class="panel live">
+      <div class="live-head">
+        <h2>实时车牌识别</h2>
+        <div class="tools">
+          <select id="algo">
+            <option value="both">双算法对比</option>
+            <option value="yolov8">YOLOv8 + CornerNet + CharCNN</option>
+            <option value="hogsvm">HOG-SVM + CornerNet + CharCNN</option>
+          </select>
+          <button id="pick" type="button">上传图片</button>
+          <button id="cam" type="button">打开摄像头</button>
+          <button id="stop" type="button" class="ghost">停止</button>
+          <input id="file" type="file" accept="image/*" hidden />
+        </div>
+      </div>
+      <div id="stage" class="stage">
+        <p class="placeholder">上传路口图片，或从下方 CCPD 样本点选，查看检测框、车牌号与耗时。</p>
+      </div>
+      <video id="video" playsinline autoplay muted hidden></video>
+      <canvas id="snap" hidden></canvas>
+    </article>
+
+    <article class="panel">
+      <h2>算法对比</h2>
+      <p class="hint">端到端精确率、召回率、F1、准确率</p>
+      <div id="chart-radar" class="chart short"></div>
+      <div id="chart-time" class="chart short"></div>
+    </article>
+  </section>
+
+  <section class="bottom">
+    <article class="panel">
+      <h2>数据预处理</h2>
+      <div id="funnel" class="chart tiny"></div>
+      <div id="pairs" class="pairs"></div>
+    </article>
+    <article class="panel wide">
+      <h2>测试集指标</h2>
+      <div class="table-wrap">
+        <table id="metrics"></table>
+      </div>
+    </article>
+    <article class="panel">
+      <h2>CCPD 样本</h2>
+      <div id="gallery" class="gallery"></div>
+    </article>
+  </section>
+
+  <footer>数据来源 CCPD 2019 · 清洗 30031 张 · 检测算法 YOLOv8n 与 HOG-SVM · 矫正 CornerNet · 识别 CharCNN · 指标来自同一测试集</footer>
+  <script src="/static/vendor/echarts.min.js"></script>
+  <script src="/static/app.js?v=4"></script>
+</body>
+</html>
