@@ -6,7 +6,13 @@
 
 使用 CCPD-100K YOLO 训练 CornerNet 和 PlateCNN。在 5,884 张相同测试图上，YOLOv8 流程的整牌准确率从 **56.65% 提升至 95.24%**，其中模糊组达到 **85.68%**，低亮度组达到 **91.18%**。详见[更新说明](CHANGELOG.md)和[实训报告第 10.5 节](实训报告.md)。
 
-仓库提供代码、测试和复现步骤。数据集与模型权重未随代码上传，首次运行需先按下文准备数据并训练。
+## 免训练启动（Windows）
+
+1. 安装 [uv](https://docs.astral.sh/uv/)，拉取仓库或下载并解压源码。
+2. 双击 `run.bat`。首次启动会创建 Python 3.12 环境、安装依赖并从 [GitHub Release](https://github.com/Chen-yico/ccpd-license-plate-recognition/releases/tag/v1.0.0) 下载约 15 MB 的预训练模型。已有完整模型会直接复用。
+3. 等终端显示服务已启动，打开 [本地大屏](http://127.0.0.1:8000)，上传图片或使用摄像头。CPU 即可运行，无需显卡、训练集或重新训练。
+
+如果自动下载失败，请将[模型压缩包](https://github.com/Chen-yico/ccpd-license-plate-recognition/releases/download/v1.0.0/ccpd-models-v1.0.0.zip)原样放到 `run.bat` 旁再启动，脚本会校验 SHA-256 并解压。权重包包含评估结果，不含 CCPD 原图，因此只有本机准备过数据集时才能点选样本和查看预处理示例。下方训练步骤仅供复现实验。
 
 ## 环境
 

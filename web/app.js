@@ -291,6 +291,9 @@ async function boot() {
       ${s.subset.split(" ").pop()}
     </button>
   `).join("");
+  if (!samples.length) {
+    $("gallery").textContent = "未安装 CCPD 原图，可上传自己的图片或使用摄像头识别。";
+  }
   $("gallery").onclick = (ev) => {
     const btn = ev.target.closest("button");
     if (btn) detectSample(btn.dataset.id);

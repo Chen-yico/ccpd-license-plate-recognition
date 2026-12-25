@@ -22,4 +22,4 @@
 - 大屏新增新旧模型对照表、低亮度样本入口和推理增强开关。
 - 提供 uv 环境配置、RTX 4060 训练步骤和 8 项单元测试。
 
-已有全量模型和评估结果时，双击 `run.bat` 默认启动全量版。可在 cmd 中执行 `set LPR_PROFILE=demo` 后重新启动，切回小样本版。首次安装请按 [README](README.md) 准备数据并训练，仓库不包含数据集、权重或虚拟环境。
+双击 `run.bat` 默认启动全量版。首次运行自动下载并校验 [v1.0.0 模型包](https://github.com/Chen-yico/ccpd-license-plate-recognition/releases/tag/v1.0.0)，无需重新训练。已有小样本版模型时，可在 cmd 中执行 `set LPR_PROFILE=demo` 后重新启动，切回小样本版。安装步骤见 [README](README.md)。

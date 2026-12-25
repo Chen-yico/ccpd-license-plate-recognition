@@ -27,6 +27,7 @@ data/ccpd_30k/
 data/ccpd_test_1k/
 data/downloads/
 data/*.zip
+/ccpd-models-*.zip
 data/*.tar
 data/*.tar.xz
 data/*.7z
