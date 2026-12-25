@@ -29,6 +29,8 @@ def main():
     print("开始测试集评估...")
     metrics = evaluate(test_rows, yolo, hog, ocr)
     old.pop("crnn", None)
+    old.pop("datasets", None)
+    old.pop("enhancement", None)
     old["charcnn"] = info
     old["algorithms"] = {
         "yolov8_crnn": pack_algo("yolov8_crnn", "YOLOv8 + CharCNN", old["yolo"]["train_seconds"], info, metrics["yolov8_crnn"]),
@@ -36,7 +38,7 @@ def main():
     }
     text = json.dumps(old, ensure_ascii=False, indent=2)
     RESULTS_PATH.write_text(text, encoding="utf-8")
-    (root / "results.json").write_text(text, encoding="utf-8")
+    (model_dir / "charcnn.json").write_text(json.dumps(info, indent=2), encoding="utf-8")
     for algo in old["algorithms"].values():
         det, e2e = algo["detection"], algo["end2end"]
         print(

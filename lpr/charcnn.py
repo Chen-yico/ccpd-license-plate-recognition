@@ -9,19 +9,17 @@ import torch.nn as nn
 from lpr.ccpd import CHARS, DIGITS, LETTERS, PROVINCES
 from lpr.crnn import _random_text, _render_plate
 from lpr.io_utils import imread
-from lpr.vision import rectify_plate, tighten_plate, warp_plate
+from lpr.vision import needs_enhancement, plate_variants, rectify_plate, tighten_plate, warp_plate
 
 
-def _maybe_corners():
+def _maybe_corners(model_dir):
     try:
         from lpr.corners import CornerPredictor
-        from lpr.paths import data_root
-
-        path = data_root() / "models" / "corners.pt"
+        path = model_dir / "corners.pt"
         if path.exists():
             return CornerPredictor(path)
-    except Exception:
-        return None
+    except (OSError, RuntimeError, KeyError, ValueError) as exc:
+        raise RuntimeError("无法加载角点模型，请检查 corners.pt") from exc
     return None
 
 PROVINCE_IDS = list(range(len(PROVINCES)))
@@ -79,10 +77,15 @@ def _augment_crop(crop, rng):
     out = out * rng.uniform(0.7, 1.3) + rng.uniform(-18, 18)
     if rng.random() < 0.35:
         out = cv2.GaussianBlur(np.clip(out, 0, 255).astype(np.uint8), (3, 3), 0).astype(np.float32)
+    # 少量模拟低照度与水平运动拖影，保留大部分正常样本。
+    if rng.random() < 0.12:
+        out = 255 * np.power(np.clip(out / 255, 0, 1), rng.uniform(1.4, 2.2))
+    if rng.random() < 0.10:
+        out = cv2.blur(out, (rng.choice((3, 5)), 1))
     return np.clip(out, 0, 255).astype(np.uint8)
 
 
-def _collect(records, rng, synthetic=1500):
+def _collect(records, rng, synthetic=1500, augment=True):
     xs, ys = [], []
     for rec in records:
         image = imread(rec["image"])
@@ -109,7 +112,7 @@ def _collect(records, rng, synthetic=1500):
             for crop, ch in zip(split_slots(plate, len(text)), text):
                 if ch not in CHARS or crop.size == 0:
                     continue
-                xs.append(char_tensor(_augment_crop(crop, rng)))
+                xs.append(char_tensor(_augment_crop(crop, rng) if augment else crop))
                 ys.append(CHARS.index(ch))
     for _ in range(synthetic):
         text = _random_text(rng)
@@ -124,6 +127,7 @@ def _collect(records, rng, synthetic=1500):
 
 class PlateOCR:
     def __init__(self, path):
+        from pathlib import Path
         try:
             ckpt = torch.load(path, map_location="cpu", weights_only=False)
         except TypeError:
@@ -132,15 +136,15 @@ class PlateOCR:
         self.net = CharCNN(len(self.chars))
         self.net.load_state_dict(ckpt["state"])
         self.net.eval()
-        self.corners = _maybe_corners()
+        self.corners = _maybe_corners(Path(path).parent)
 
-    def _classify(self, crops, allowed):
-        if not crops:
-            return "", 0.0
+    def _probabilities(self, crops):
         batch = torch.stack([char_tensor(c) for c in crops])
         with torch.no_grad():
-            logits = self.net(batch)
-            prob = torch.softmax(logits, dim=1)
+            return torch.softmax(self.net(batch), dim=1)
+
+    def _decode(self, prob):
+        allowed = [PROVINCE_IDS, LETTER_IDS] + [TAIL_IDS] * (len(prob) - 2)
         chars, confs = [], []
         for i, row in enumerate(prob):
             mask = torch.full_like(row, -1.0)
@@ -151,17 +155,39 @@ class PlateOCR:
             confs.append(float(row[best]))
         return "".join(chars), float(sum(confs) / len(confs))
 
-    def read(self, plate_bgr):
-        if plate_bgr is None or plate_bgr.size == 0:
-            return "", 0.0
-        plate_bgr = tighten_plate(plate_bgr)
+    def _read_crop(self, plate_bgr):
         hsv = cv2.cvtColor(plate_bgr, cv2.COLOR_BGR2HSV)
         green = float(((hsv[:, :, 0] > 35) & (hsv[:, :, 0] < 95) & (hsv[:, :, 1] > 40)).mean())
         count = 8 if green > 0.28 else 7
-        allowed = [PROVINCE_IDS, LETTER_IDS] + [TAIL_IDS] * (count - 2)
-        return self._classify(split_slots(plate_bgr, count), allowed)
+        return self._decode(self._probabilities(split_slots(plate_bgr, count)))
 
-    def read_from_scene(self, image, box):
+    def read(self, plate_bgr):
+        if plate_bgr is None or plate_bgr.size == 0:
+            return "", 0.0
+        return self._read_crop(tighten_plate(plate_bgr))
+
+    def _read_views(self, views, enhance):
+        if not views:
+            return "", 0.0
+        candidates = [(self._read_crop(view), view) for view in views]
+        (text, conf), best = max(candidates, key=lambda item: item[0][1])
+        if not enhance or conf >= 0.97 or not needs_enhancement(best):
+            return text, conf
+        # 只融合同长度车牌，原图置信度越高，其各字符投票权重越大。
+        count = len(text)
+        votes = []
+        weights = []
+        for (label, score), view in candidates:
+            if len(label) != count:
+                continue
+            crops = [crop for variant in plate_variants(view) for crop in split_slots(variant, count)]
+            probs = self._probabilities(crops).view(-1, count, len(self.chars))
+            votes.append(probs.mean(0))
+            weights.append(score ** 4)
+        weights = torch.tensor(weights).view(-1, 1, 1)
+        return self._decode((torch.stack(votes) * weights).sum(0) / weights.sum().clamp_min(1e-12))
+
+    def read_from_scene(self, image, box, enhance=True):
         views = []
         if self.corners is not None:
             warped = self.corners.warp(image, box, size=(220, 70))
@@ -176,12 +202,7 @@ class PlateOCR:
         x2, y2 = min(w, x2), min(h, y2)
         if x2 > x1 and y2 > y1:
             views.append(cv2.resize(image[y1:y2, x1:x2], (220, 70)))
-        best = ("", 0.0)
-        for view in views:
-            text, conf = self.read(view)
-            if conf > best[1]:
-                best = (text, conf)
-        return best
+        return self._read_views([tighten_plate(view) for view in views], enhance)
 
 
 def train_charcnn(train_records, val_records, save_path, epochs=10, batch_size=128):
@@ -189,7 +210,7 @@ def train_charcnn(train_records, val_records, save_path, epochs=10, batch_size=1
     print("准备字符分类样本...")
     t0 = time.perf_counter()
     train_x, train_y = _collect(train_records, rng, synthetic=1200)
-    val_x, val_y = _collect(val_records, rng, synthetic=0)
+    val_x, val_y = _collect(val_records, rng, synthetic=0, augment=False)
     print(f"字符样本 train={len(train_x)} val={len(val_x)}")
     net = CharCNN(len(CHARS))
     opt = torch.optim.Adam(net.parameters(), lr=1e-3)

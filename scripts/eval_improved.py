@@ -21,6 +21,12 @@ def main():
     old = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
     manifest = json.loads((model_dir / "manifest.json").read_text(encoding="utf-8"))
     ocr = PlateOCR(model_dir / "charcnn.pt")
+    if ocr.corners is None:
+        raise RuntimeError("请先训练 CornerNet")
+    if (model_dir / "corners.json").exists():
+        old["corners"] = json.loads((model_dir / "corners.json").read_text(encoding="utf-8"))
+    old.pop("datasets", None)
+    old.pop("enhancement", None)
     yolo = YoloDetector(model_dir / "yolov8n_plate.pt", conf=manifest["yolo_conf"], imgsz=manifest["yolo_imgsz"])
     hog = HogSvmDetector(model_dir / "hog_svm.joblib")
     print(f"开始评估，测试集 {len(test_rows)}，角点模型={'已加载' if ocr.corners is not None else '未加载'}")
@@ -46,7 +52,6 @@ def main():
     }
     text = json.dumps(old, ensure_ascii=False, indent=2)
     RESULTS_PATH.write_text(text, encoding="utf-8")
-    (root / "results.json").write_text(text, encoding="utf-8")
     for algo in old["algorithms"].values():
         det, e2e = algo["detection"], algo["end2end"]
         print(

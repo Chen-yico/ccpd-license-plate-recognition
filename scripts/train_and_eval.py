@@ -1,4 +1,5 @@
-"""训练 CRNN、HOG-SVM、YOLOv8，并在 CCPD 各子集上评估。"""
+"""训练检测器、角点模型与 CharCNN，并在 CCPD 各子集上评估。"""
+import argparse
 import json
 import os
 import sys
@@ -15,6 +16,7 @@ sys.path.insert(0, str(ROOT))
 
 from lpr.ccpd import SUBSET_NAME
 from lpr.charcnn import PlateOCR, train_charcnn
+from lpr.corners import train_corners
 from lpr.hog_detector import HogSvmDetector, train_hog
 from lpr.io_utils import imread
 from lpr.metrics import ScoreBag, iou_box, prf
@@ -34,19 +36,19 @@ def original(rows, split):
     return [r for r in rows if r["split"] == split and not r["augmented"]]
 
 
-def train_yolo(root, epochs=6, imgsz=416):
+def train_yolo(root, epochs=6, imgsz=416, quick=False):
     from ultralytics import YOLO
 
     t0 = time.perf_counter()
     model = YOLO("yolov8n.pt")
     model.train(
-        data="E:/lprdata/yolo/data.yaml",
+        data=str(root / "yolo" / "data.yaml"),
         epochs=epochs,
         imgsz=imgsz,
-        batch=8,
-        device="cpu",
+        batch=16 if quick else 8,
+        device=0 if torch.cuda.is_available() else "cpu",
         workers=0,
-        project="E:/lprdata/runs",
+        project=str(root / "runs"),
         name="plate_yolov8n",
         exist_ok=True,
         pretrained=True,
@@ -56,6 +58,8 @@ def train_yolo(root, epochs=6, imgsz=416):
         translate=0.08,
         scale=0.35,
         mosaic=0.4,
+        close_mosaic=0,
+        freeze=10 if quick else None,
         mixup=0.0,
         patience=4,
         plots=False,
@@ -65,12 +69,12 @@ def train_yolo(root, epochs=6, imgsz=416):
         optimizer="AdamW",
         lr0=0.001,
     )
-    weights = sorted(Path("E:/lprdata/runs").glob("**/weights/best.pt"), key=lambda p: p.stat().st_mtime)
-    if not weights:
+    weights = Path(model.trainer.best)
+    if not weights.is_file():
         raise FileNotFoundError("未找到 YOLO best.pt")
     dest = root / "models" / "yolov8n_plate.pt"
     dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_bytes(weights[-1].read_bytes())
+    dest.write_bytes(weights.read_bytes())
     elapsed = time.perf_counter() - t0
     print(f"YOLOv8 训练完成，用时 {elapsed:.1f}s")
     return {"train_seconds": elapsed, "epochs": epochs, "imgsz": imgsz, "weights": str(dest)}
@@ -163,7 +167,11 @@ def pack_algo(name, display, det_train, crnn_info, metrics):
 
 
 def main():
-    torch.set_num_threads(max(1, (os.cpu_count() or 4) - 1))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--quick", action="store_true", help="课堂演示用较小输入和较少训练轮数")
+    parser.add_argument("--reuse", action="store_true", help="在相同数据划分下续用已完成的各阶段权重")
+    args = parser.parse_args()
+    torch.set_num_threads(min(8, os.cpu_count() or 4))
     np.random.seed(2026)
     torch.manual_seed(2026)
     root = data_root()
@@ -177,11 +185,25 @@ def main():
 
     model_dir = root / "models"
     model_dir.mkdir(parents=True, exist_ok=True)
-    yolo_info = train_yolo(root, epochs=10, imgsz=416)
-    crnn_info = train_charcnn(train_rows, val_rows, model_dir / "charcnn.pt", epochs=12)
-    hog_info = train_hog(train_det, val_rows, model_dir / "hog_svm.joblib")
+    def stage(filename, train):
+        info_path = (model_dir / filename).with_suffix(".json")
+        if args.reuse and info_path.exists() and (model_dir / filename).exists():
+            return json.loads(info_path.read_text(encoding="utf-8"))
+        info = train(model_dir / filename)
+        info_path.write_text(json.dumps(info, indent=2), encoding="utf-8")
+        return info
+
+    yolo_info = stage("yolov8n_plate.pt", lambda _: train_yolo(
+        root, epochs=4 if args.quick else 10, imgsz=320 if args.quick else 416, quick=args.quick))
+    corner_info = stage("corners.pt", lambda path: train_corners(train_det, val_rows, path, epochs=12))
+    crnn_info = stage("charcnn.pt", lambda path: train_charcnn(
+        train_rows, val_rows, path, epochs=10 if args.quick else 12, batch_size=256 if args.quick else 128))
+    hog_info = stage("hog_svm.joblib", lambda path: train_hog(train_det, val_rows, path))
 
     ocr = PlateOCR(model_dir / "charcnn.pt")
+    if ocr.corners is None:
+        raise RuntimeError("角点模型加载失败，终止评估")
+    torch.set_num_threads(4)
     yolo = YoloDetector(model_dir / "yolov8n_plate.pt", conf=0.05, imgsz=yolo_info["imgsz"])
     yolo_conf, yolo_f1 = tune_yolo(yolo, val_rows)
     yolo_info["conf"] = yolo_conf
@@ -207,17 +229,17 @@ def main():
         },
         "preprocess": preprocess,
         "charcnn": crnn_info,
+        "corners": corner_info,
         "hog": hog_info,
         "yolo": yolo_info,
         "algorithms": {
-            "yolov8_crnn": pack_algo("yolov8_crnn", "YOLOv8 + CharCNN", yolo_info["train_seconds"], crnn_info, metrics["yolov8_crnn"]),
-            "hogsvm_crnn": pack_algo("hogsvm_crnn", "HOG-SVM + CharCNN", hog_info["train_seconds"], crnn_info, metrics["hogsvm_crnn"]),
+            "yolov8_crnn": pack_algo("yolov8_crnn", "YOLOv8 + CornerNet + CharCNN", yolo_info["train_seconds"], crnn_info, metrics["yolov8_crnn"]),
+            "hogsvm_crnn": pack_algo("hogsvm_crnn", "HOG-SVM + CornerNet + CharCNN", hog_info["train_seconds"], crnn_info, metrics["hogsvm_crnn"]),
         },
     }
     RESULTS_PATH.parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps(results, ensure_ascii=False, indent=2)
     RESULTS_PATH.write_text(text, encoding="utf-8")
-    (root / "results.json").write_text(text, encoding="utf-8")
     (model_dir / "manifest.json").write_text(
         json.dumps({"yolo_conf": yolo_conf, "yolo_imgsz": yolo_info["imgsz"]}, indent=2),
         encoding="utf-8",

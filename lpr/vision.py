@@ -5,6 +5,31 @@ from PIL import Image, ImageDraw, ImageFont
 from lpr.paths import FONT_PATH
 
 
+def needs_enhancement(plate):
+    """在统一裁剪尺寸上检查曝光和清晰度。"""
+    gray = cv2.cvtColor(plate, cv2.COLOR_BGR2GRAY)
+    return np.percentile(gray, 85) < 115 or cv2.Laplacian(gray, cv2.CV_32F).var() < 100
+
+
+def plate_variants(plate):
+    """用几种灰度与切分偏移生成候选，避免单次锐化决定字符。"""
+    gray = cv2.cvtColor(plate, cv2.COLOR_BGR2GRAY)
+    lo, hi = np.percentile(gray, [5, 95])
+    # 只拉伸主体灰度区间，避免反光点主导亮度或将暗区噪声无限放大。
+    contrast = np.clip(35 + (gray.astype(float) - lo) * (180 / max(30, hi - lo)), 0, 255).astype(np.uint8)
+    smooth = cv2.GaussianBlur(contrast, (0, 0), 1.4)
+    sharp = cv2.addWeighted(contrast, 1.75, smooth, -0.75, 0)
+    yield gray
+    # 对质量较差的视图多计一次锐化结果，清晰的视图多计一次原图。
+    yield sharp if needs_enhancement(plate) else gray
+    yield contrast
+    yield sharp
+    for view in (gray, sharp):
+        for dx in (-3, 3):
+            shift = np.float32([[1, 0, dx], [0, 1, 0]])
+            yield cv2.warpAffine(view, shift, gray.shape[::-1], borderMode=cv2.BORDER_REPLICATE)
+
+
 def order_points(pts):
     pts = np.asarray(pts, dtype=np.float32).reshape(4, 2)
     s = pts.sum(axis=1)

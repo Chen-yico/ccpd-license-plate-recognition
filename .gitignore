@@ -5,6 +5,7 @@ __pycache__/
 *.pyd
 .Python
 .venv/
+.venv-gpu/
 venv/
 env/
 *.egg-info/
@@ -32,6 +33,7 @@ data/*.7z
 
 # 清洗、划分、增强后的训练产物
 data/processed/
+data/full/
 data/results_stage3.json
 data/*.log
 data/train_full.log

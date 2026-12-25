@@ -8,7 +8,7 @@ def iou_box(a, b):
         return 0.0
     area_a = max(0.0, ax2 - ax1) * max(0.0, ay2 - ay1)
     area_b = max(0.0, bx2 - bx1) * max(0.0, by2 - by1)
-    return inter / (area_a + area_b - inter + 1e-6)
+    return inter / (area_a + area_b - inter)
 
 
 def prf(tp, fp, fn):

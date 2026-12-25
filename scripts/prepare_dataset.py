@@ -2,7 +2,6 @@
 import hashlib
 import json
 import random
-import subprocess
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -15,21 +14,13 @@ sys.path.insert(0, str(ROOT))
 
 from lpr.ccpd import SUBSET_NAME, parse_ccpd_name
 from lpr.io_utils import imread, imwrite
-from lpr.paths import LINK, PROCESSED_TARGET, RAW_DIRS
+from lpr.paths import PROCESSED_TARGET, RAW_DIRS
 from lpr.vision import warp_plate
 
 # None 表示使用清洗后的全部分层划分，不再按课时抽样。
 TRAIN_CAP = None
 VAL_CAP = None
 TEST_CAP = None
-
-
-def ensure_junction():
-    PROCESSED_TARGET.mkdir(parents=True, exist_ok=True)
-    if LINK.exists():
-        return LINK
-    subprocess.check_call(["cmd", "/c", "mklink", "/J", str(LINK), str(PROCESSED_TARGET)])
-    return LINK
 
 
 def augment(image, rng):
@@ -131,16 +122,17 @@ def reset_yolo_dirs(yolo_root):
 
 
 def main():
-    data_root = ensure_junction()
+    files = collect_raw_files()
+    if not files:
+        raise SystemExit("未找到 CCPD 图片，请先将原图放入 data/ccpd_30k 或 data/ccpd_raw")
+    data_root = PROCESSED_TARGET
     yolo_root = data_root / "yolo"
-    reset_yolo_dirs(yolo_root)
     preview = data_root / "preview"
     preview.mkdir(parents=True, exist_ok=True)
 
     removed = Counter()
     parsed = []
     seen = set()
-    files = collect_raw_files()
     print(f"发现原始图片 {len(files)} 张")
     for path in files:
         digest = hashlib.md5(path.read_bytes()).hexdigest()
@@ -171,8 +163,12 @@ def main():
         info["width"] = width
         info["height"] = height
         info["src"] = str(path)
+        info["digest"] = digest
         parsed.append(info)
 
+    if not parsed:
+        raise SystemExit("没有有效图片，已保留原有处理结果")
+    reset_yolo_dirs(yolo_root)
     rng = random.Random(2026)
     by_subset = defaultdict(list)
     for item in parsed:
@@ -215,6 +211,7 @@ def main():
         label_path.write_text(line + "\n", encoding="utf-8")
         rec = {
             "id": stem,
+            "digest": item["digest"],
             "split": split,
             "subset": item["subset"],
             "subset_name": SUBSET_NAME.get(item["subset"], item["subset"]),
@@ -260,7 +257,7 @@ def main():
     yaml.write_text(
         "\n".join(
             [
-                "path: E:/lprdata/yolo",
+                f"path: {json.dumps(yolo_root.as_posix(), ensure_ascii=False)}",
                 "train: images/train",
                 "val: images/val",
                 "names:",
@@ -273,7 +270,7 @@ def main():
     subset_counts = Counter(r["subset"] for r in records if not r["augmented"])
     split_counts = Counter(r["split"] for r in records if not r["augmented"])
     report = {
-        "source": "CCPD 2019（参考文献 https://github.com/detectRecog/CCPD ；图片来自 Hugging Face zenitsu09/ccpd-subset-30k，并合并已有 ccpd_test_1k）",
+        "source": "本机 CCPD 样本（data/ccpd_30k、data/ccpd_raw）",
         "raw": len(files),
         "removed": dict(removed),
         "removed_total": int(sum(removed.values())),

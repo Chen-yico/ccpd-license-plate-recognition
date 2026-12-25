@@ -128,7 +128,7 @@ class CornerPredictor:
         tensor, expanded = crop_tensor(image, box)
         if tensor is None:
             return None
-        pred = self.net(tensor.unsqueeze(0))[0].cpu().numpy()
+        pred = self.net(tensor.unsqueeze(0).to(next(self.net.parameters()).device))[0].cpu().numpy()
         return target_to_vertices(pred, expanded)
 
     def warp(self, image, box, size=(220, 70)):
@@ -157,14 +157,14 @@ def _collect(records, rng, jitter=False):
     return xs, ys
 
 
-def _corner_error(net, xs, ys, limit=600):
+def _corner_error(net, xs, ys):
     net.eval()
-    n = min(limit, len(xs))
+    n = len(xs)
     total = 0.0
     with torch.no_grad():
-        for i in range(n):
-            pred = net(xs[i].unsqueeze(0))[0]
-            total += float(torch.mean(torch.abs(pred - ys[i])))
+        for i in range(0, n, 64):
+            pred = net(torch.stack(xs[i:i + 64]))
+            total += float((pred - torch.stack(ys[i:i + 64])).abs().mean(1).sum())
     net.train()
     return total / max(1, n)
 
@@ -209,4 +209,4 @@ def train_corners(train_records, val_records, save_path, epochs=12, batch_size=6
     torch.save({"state": net.state_dict()}, save_path)
     elapsed = time.perf_counter() - t0
     print(f"CornerNet 完成，用时 {elapsed:.1f}s，验证平均绝对误差 {best_err:.4f}")
-    return {"train_seconds": elapsed, "val_mae": best_err, "train_samples": len(train_x)}
+    return {"train_seconds": elapsed, "val_mae": best_err, "train_samples": len(train_x), "epochs": epochs}

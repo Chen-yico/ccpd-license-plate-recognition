@@ -96,7 +96,7 @@ def main():
     root = data_root()
     rows = load_test(root)
     char_ocr = CharOCR(root / "models" / "charcnn.pt")
-    lpr_path = Path(r"E:\lprdata\downloads\Final_LPRNet_model.pth")
+    lpr_path = ROOT / "data" / "downloads" / "Final_LPRNet_model.pth"
     lpr = load_pretrained(lpr_path)
     bags = {k: empty_stats() for k in (
         "char_gt_warp",

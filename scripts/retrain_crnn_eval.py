@@ -33,8 +33,7 @@ def main():
         "hogsvm_crnn": pack_algo("hogsvm_crnn", "HOG-SVM + CRNN", old["hog"]["train_seconds"], crnn_info, metrics["hogsvm_crnn"]),
     }
     text = json.dumps(old, ensure_ascii=False, indent=2)
-    RESULTS_PATH.write_text(text, encoding="utf-8")
-    (root / "results.json").write_text(text, encoding="utf-8")
+    (root / "results_crnn.json").write_text(text, encoding="utf-8")
     for algo in old["algorithms"].values():
         det, e2e = algo["detection"], algo["end2end"]
         print(

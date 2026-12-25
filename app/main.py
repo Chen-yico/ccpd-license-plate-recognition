@@ -1,6 +1,7 @@
 import base64
 import json
 from pathlib import Path
+from threading import Lock
 
 import cv2
 import numpy as np
@@ -10,19 +11,21 @@ from fastapi.staticfiles import StaticFiles
 
 from lpr.engine import PlateSystem
 from lpr.io_utils import imread
-from lpr.paths import RESULTS_PATH, ROOT, data_root
+from lpr.paths import REFERENCE_RESULTS, RESULTS_PATH, ROOT, data_root
 
 app = FastAPI(title="车牌识别检测智慧大屏")
 app.mount("/static", StaticFiles(directory=str(ROOT / "web")), name="static")
 
 _system = None
+_load_lock = Lock()
 _meta = None
 
 
 def system():
     global _system
-    if _system is None:
-        _system = PlateSystem()
+    with _load_lock:
+        if _system is None:
+            _system = PlateSystem()
     return _system
 
 
@@ -30,19 +33,25 @@ def meta_rows():
     global _meta
     if _meta is None:
         path = data_root() / "meta.jsonl"
-        rows = []
+        rows = {}
         if path.exists():
             with path.open(encoding="utf-8") as f:
-                rows = [json.loads(line) for line in f]
-        _meta = {row["id"]: row for row in rows}
+                for line in f:
+                    row = json.loads(line)
+                    if row["image"] and row.get("old_split") not in ("train", "val"):
+                        rows[row["id"]] = row
+        _meta = rows
     return _meta
 
 
 def _pack(result, gt=None):
     plates = result["plates"]
+    detector = "YOLOv8" if result["algorithm"] == "yolov8" else "HOG-SVM"
+    rectifier = " + CornerNet" if result["corners"] else ""
     return {
         "algorithm": result["algorithm"],
-        "display": "YOLOv8 + CornerNet + CharCNN" if result["algorithm"] == "yolov8" else "HOG-SVM + CornerNet + CharCNN",
+        "display": f"{detector}{rectifier} + {result['recognizer']}",
+        "enhance": result["enhance"],
         "plates": plates,
         "elapsed_ms": result["elapsed_ms"],
         "detect_ms": result["detect_ms"],
@@ -53,14 +62,14 @@ def _pack(result, gt=None):
     }
 
 
-def _run(image, algorithm, gt=None):
+def _run(image, algorithm, gt=None, enhance=True):
     if image is None:
         raise HTTPException(400, "无法解析图片")
-    eng = system()
     algos = ["yolov8", "hogsvm"] if algorithm == "both" else [algorithm]
     if any(a not in ("yolov8", "hogsvm") for a in algos):
         raise HTTPException(400, "algorithm 只能是 yolov8、hogsvm 或 both")
-    return {"results": [_pack(eng.run(image, name), gt) for name in algos]}
+    eng = system()
+    return {"results": [_pack(eng.run(image, name, enhance), gt) for name in algos]}
 
 
 @app.get("/")
@@ -70,9 +79,13 @@ def index():
 
 @app.get("/api/overview")
 def overview():
-    if not RESULTS_PATH.exists():
+    local = RESULTS_PATH.exists()
+    path = RESULTS_PATH if local else REFERENCE_RESULTS
+    if not path.exists():
         raise HTTPException(status_code=503, detail="请先运行 python scripts/train_and_eval.py 生成评估结果")
-    return json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["local"] = local
+    return data
 
 
 @app.get("/api/samples")
@@ -83,6 +96,10 @@ def samples(limit: int = 12):
         if row["subset"] not in seen:
             picked.append(row)
             seen.add(row["subset"])
+    chosen = {r["id"] for r in picked}
+    dark = next((r for r in rows if r.get("luma", 255) < 55 and r["id"] not in chosen), None)
+    if dark:
+        picked.append({**dark, "subset_name": dark["subset_name"] + " 低亮度"})
     for row in rows:
         if len(picked) >= limit:
             break
@@ -134,29 +151,35 @@ def preview(name: str):
 
 
 @app.post("/api/detect")
-async def detect(file: UploadFile = File(...), algorithm: str = Form("both")):
-    data = await file.read()
+def detect(file: UploadFile = File(...), algorithm: str = Form("both"), enhance: bool = Form(True)):
+    data = file.file.read(8 * 1024 * 1024 + 1)
+    if not data:
+        raise HTTPException(400, "上传图片为空")
     if len(data) > 8 * 1024 * 1024:
         raise HTTPException(400, "图片请小于 8MB")
     image = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
     try:
-        return _run(image, algorithm)
+        return _run(image, algorithm, enhance=enhance)
     except FileNotFoundError as exc:
         raise HTTPException(503, str(exc)) from exc
 
 
 @app.post("/api/detect-sample")
-def detect_sample(sample_id: str = Form(...), algorithm: str = Form("both")):
+def detect_sample(sample_id: str = Form(...), algorithm: str = Form("both"), enhance: bool = Form(True)):
     row = meta_rows().get(sample_id)
     if not row:
         raise HTTPException(404, "样本不存在")
     image = imread(row["image"])
     try:
-        return _run(image, algorithm, gt=row["text"])
+        return _run(image, algorithm, gt=row["text"], enhance=enhance)
     except FileNotFoundError as exc:
         raise HTTPException(503, str(exc)) from exc
 
 
 @app.get("/api/health")
 def health():
-    return {"ok": True, "results": RESULTS_PATH.exists()}
+    try:
+        eng = system()
+    except (FileNotFoundError, RuntimeError) as exc:
+        return {"ok": False, "results": RESULTS_PATH.exists(), "detail": str(exc)}
+    return {"ok": True, "results": RESULTS_PATH.exists(), "corners": eng.has_corners}
