@@ -47,7 +47,7 @@ def meta_rows():
 def _pack(result, gt=None):
     plates = result["plates"]
     detector = "YOLOv8" if result["algorithm"] == "yolov8" else "HOG-SVM"
-    rectifier = " + CornerNet" if result["corners"] else ""
+    rectifier = " + CornerNet" if result["corners"] and not any(p.get("yellow") for p in plates) else ""
     return {
         "algorithm": result["algorithm"],
         "display": f"{detector}{rectifier} + {result['recognizer']}",
@@ -85,6 +85,12 @@ def overview():
         raise HTTPException(status_code=503, detail="请先运行 python scripts/train_and_eval.py 生成评估结果")
     data = json.loads(path.read_text(encoding="utf-8"))
     data["local"] = local
+    yellow = data_root()/"yellow/comparison.json"
+    if yellow.exists() and (data_root()/"models/yellow_ocr.pt").exists():
+        data["yellow"] = json.loads(yellow.read_text(encoding="utf8"))
+    clpr = data_root()/"clpr"
+    if (data_root()/"models/clpr.pt").exists() and (clpr/"scenes.json").exists():
+        data["balanced_scenes"] = json.loads((clpr/"scenes.json").read_text(encoding="utf8"))
     return data
 
 
@@ -182,4 +188,6 @@ def health():
         eng = system()
     except (FileNotFoundError, RuntimeError) as exc:
         return {"ok": False, "results": RESULTS_PATH.exists(), "detail": str(exc)}
-    return {"ok": True, "results": RESULTS_PATH.exists(), "corners": eng.has_corners}
+    return {"ok": True, "results": RESULTS_PATH.exists(), "corners": eng.has_corners,
+            "yellow": eng.yellow is not None, "province": getattr(eng.ocr,"province",None) is not None,
+            "balanced": getattr(eng.ocr,"balanced",None) is not None}

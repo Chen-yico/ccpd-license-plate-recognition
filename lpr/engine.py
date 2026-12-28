@@ -41,17 +41,34 @@ class PlateSystem:
         self.hog = HogSvmDetector(hog_path)
         self.yolo = YoloDetector(yolo_path, conf=conf, imgsz=imgsz, device=device)
         self.yolo_conf = conf
+        self.yellow = None
+        if self.context and all((root/"models"/f"yellow_{k}.pt").exists() for k in ("ocr","det")):
+            from lpr.yellow import YellowBranch
+            self.yellow = YellowBranch(root/"models",device)
+            self.yellow.balanced = self.ocr.balanced
 
     def _recognize(self, image, boxes, enhance):
         plates = []
         t0 = time.perf_counter()
         for box in boxes:
-            text, conf = self.ocr.read_from_scene(image, box, enhance=enhance)
+            use_yellow = False
+            if self.yellow:
+                from lpr.yellow import yellow_box
+                use_yellow = yellow_box(image, box)
+            if use_yellow:
+                text, conf = self.yellow.read(image, box, enhance)
+                if conf < .82:
+                    other, score = self.ocr.read_from_scene(image, box, enhance=enhance)
+                    if score > .96:
+                        text, conf, use_yellow = other, score, False
+            else:
+                text, conf = self.ocr.read_from_scene(image, box, enhance=enhance)
             plates.append(
                 {
                     "bbox": [round(float(box[0]), 1), round(float(box[1]), 1), round(float(box[2]), 1), round(float(box[3]), 1)],
                     "det_conf": round(float(box[4]), 4),
                     "text": text,
+                    "yellow": use_yellow,
                     "conf": round(float(conf), 4),
                 }
             )
@@ -65,6 +82,8 @@ class PlateSystem:
         if algorithm == "yolov8":
             t0 = time.perf_counter()
             boxes = self.yolo.detect(image)
+            if self.yellow:
+                boxes = self.yellow.detect(image, boxes, self.yolo)
             det_ms = (time.perf_counter() - t0) * 1000
         elif algorithm == "hogsvm":
             t0 = time.perf_counter()
@@ -80,7 +99,7 @@ class PlateSystem:
         return {
             "algorithm": algorithm,
             "corners": self.has_corners,
-            "recognizer": "PlateCNN" if self.context else "CharCNN",
+            "recognizer": "PlateCNN（黄牌）" if any(p["yellow"] for p in plates) else ("PlateCNN" if self.context else "CharCNN"),
             "enhance": enhance,
             "plates": plates,
             "detect_ms": round(det_ms, 1),

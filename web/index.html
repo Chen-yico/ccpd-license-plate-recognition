@@ -77,6 +77,18 @@
       <h2>困难样本增强前后</h2>
       <p class="hint">YOLOv8 · 同一检测框和识别模型，仅切换推理增强</p>
       <table id="quality"></table>
+      <div id="yellow-panel" hidden>
+        <h2>黄牌专项评估（均衡训练前）</h2>
+        <p class="hint">YOLOv8 流程 · 按标注车牌数统计，漏检计错。上方总览为原 CCPD 基线。</p>
+        <table id="yellow-results"></table>
+      </div>
+    </article>
+  </section>
+  <section id="balanced-panel" class="checks" hidden>
+    <article class="panel">
+      <h2>加入省份均衡模型前后</h2>
+      <p class="hint">整车图片 · 同一检测框 · 整牌完全匹配，漏检计错。非皖牌至新能源各行取自原 CCPD 测试集，分组可重叠。</p>
+      <table id="balanced-results"></table>
     </article>
   </section>
   <section class="bottom">
@@ -99,6 +111,6 @@
 
   <footer>CCPD · 检测框 IoU ≥ 0.5 且车牌号完全一致才计入整牌正确 · 耗时仅含检测与识别</footer>
   <script src="/static/vendor/echarts.min.js"></script>
-  <script src="/static/app.js?v=6"></script>
+  <script src="/static/app.js?v=8"></script>
 </body>
 </html>

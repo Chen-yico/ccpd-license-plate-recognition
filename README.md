@@ -4,15 +4,56 @@
 
 ## 本次更新
 
-使用 CCPD-100K YOLO 训练 CornerNet 和 PlateCNN。在 5,884 张相同测试图上，YOLOv8 流程的整牌准确率从 **56.65% 提升至 95.24%**，其中模糊组达到 **85.68%**，低亮度组达到 **91.18%**。详见[更新说明](CHANGELOG.md)和[实训报告第 10.5 节](实训报告.md)。
+**v1.1.0** 新增黄牌检测与识别、首字复核和 31 个省级简称均衡训练的整牌模型。已有 v1.0.0 的同学先关闭旧服务，在仓库目录执行 `git pull --ff-only origin main`，再双击 `run.bat`。启动脚本自动补齐缺失文件，保留已有权重。详见[更新说明](CHANGELOG.md)。
 
 ## 免训练启动（Windows）
 
 1. 安装 [uv](https://docs.astral.sh/uv/)，拉取仓库或下载并解压源码。
-2. 双击 `run.bat`。首次启动会创建 Python 3.12 环境、安装依赖并从 [GitHub Release](https://github.com/Chen-yico/ccpd-license-plate-recognition/releases/tag/v1.0.0) 下载约 15 MB 的预训练模型。已有完整模型会直接复用。
+2. 双击 `run.bat`。首次启动会创建 Python 3.12 环境、安装依赖并从 [GitHub Release](https://github.com/Chen-yico/ccpd-license-plate-recognition/releases/tag/v1.1.0) 下载约 31 MB 的预训练模型。已有完整模型会直接复用。
 3. 等终端显示服务已启动，打开 [本地大屏](http://127.0.0.1:8000)，上传图片或使用摄像头。CPU 即可运行，无需显卡、训练集或重新训练。
 
-如果自动下载失败，请将[模型压缩包](https://github.com/Chen-yico/ccpd-license-plate-recognition/releases/download/v1.0.0/ccpd-models-v1.0.0.zip)原样放到 `run.bat` 旁再启动，脚本会校验 SHA-256 并解压。权重包包含评估结果，不含 CCPD 原图，因此只有本机准备过数据集时才能点选样本和查看预处理示例。下方训练步骤仅供复现实验。
+如果自动下载失败，请将[模型压缩包](https://github.com/Chen-yico/ccpd-license-plate-recognition/releases/download/v1.1.0/ccpd-models-v1.1.0.zip)原样放到 `run.bat` 旁再启动，脚本会校验 SHA-256 并解压。权重包包含评估结果，不含 CCPD 原图，因此只有本机准备过数据集时才能点选样本和查看预处理示例。下方训练步骤仅供复现实验。
+
+## 本地黄牌与省份均衡实验
+
+v1.0.0 的权重包只提供基础模型。本地 `data/full/models` 中同时存在 `yellow_det.pt` 和 `yellow_ocr.pt` 时启用单排七位黄牌识别。新增 `province.pt` 后，在省份置信度不足时单独复核首字。未加载可选模型时仍可使用基础版。
+
+保留全量训练的缓存和 `yellow` 原目录结构，在根目录用 PowerShell 执行以下命令。第一步使用 `yellow/yellow/det_train.txt` 和 `det_val.txt` 读取原图及四角标注，`yellow/CCPD_yellow` 仅作补充评估。复核首字的实验还需要全量预处理生成的 `crops.bin` 和 `meta.jsonl`。
+
+```powershell
+$py = ".venv-gpu\Scripts\python.exe"
+& $py scripts/yellow_data.py
+& $py scripts/train_yellow.py
+& $py scripts/train_province.py
+Copy-Item data/full/yellow/det/weights/best.pt data/full/models/yellow_det.pt
+Copy-Item data/full/yellow/yellow_ocr.pt data/full/models/
+Copy-Item data/full/balanced/province.pt data/full/models/
+& $py scripts/eval_yellow.py
+# 已有 eval_100k.py --baseline 生成的检测框时运行
+& $py scripts/eval_province.py
+```
+
+重启服务后生效。黄牌验证集 298 块中整牌读对 230 块，补充集 212 块中读对 178 块。补充集含开发时查看过的示例，验证集用于选权重。两组仍分别有 15 和 17 个未匹配的预测框。原 CCPD 5,884 张固定检测框对照只切换省份复核，非皖牌整牌从 358/383 提升到 362/383，皖牌保持 5,246/5,501。大屏原 CCPD 总览沿用原始基线。
+
+均衡训练集位于 `data/full/balanced`。用 NumPy 读取 `plates.npz`，其中 `images` 为 48×160 灰度车牌，黄牌已反色，`labels` 为省份索引，`provinces` 为索引表。每类 512 张，合计 5,320 张实拍裁剪、6,216 张实拍增强、4,336 张合成图。详见 `labels.csv` 与 `counts.json`。该数据仅供训练首字，合成号码不代表真实车辆。藏牌全部由合成图补齐。
+
+## CLPR 省份均衡训练
+
+本机扩展使用 `data/clpr_lmdb/train` 与 `data/clpr_lmdb/val` 下各一个 LMDB 文件。脚本只读打开文件，允许文件名包含空格。需先完成上文的全量训练、黄牌实验和原始检测框缓存。若另有 `data/CLPD/CLPD.csv` 和对应整车图片，会追加 CLPD 对照。
+
+```powershell
+$py = ".venv-gpu\Scripts\python.exe"
+uv pip install --python $py lmdb==3.0.0
+& $py scripts/prepare_clpr.py
+& $py scripts/train_clpr.py
+& $py scripts/eval_clpr.py
+```
+
+原始数据为 213,294 张训练图和 37,641 张验证图。仅保留字符表支持的七八位车牌，按车牌号分隔训练和评估，按缩放后灰度图去重。训练池共 175,606 张，每轮对每个省级简称无放回抽取 3,859 张，共 119,629 张。以 6,521 张开发图上各省整牌准确率的平均值选择权重。另留 28,485 张用于最终评估。
+
+结果位于 `data/full/clpr`。其中 `counts.json` 是样本统计，`history.json` 是训练记录，`crops.json` 对比单独的整牌网络及融合结果，`scenes.json` 对比完整识别流程。裁剪图指标不含检测。整车测试复用相同的预测框，要求 IoU 至少 0.5 和整牌完全正确，漏检计错。
+
+v1.1.0 已包含均衡权重。重新训练后，可将 `data/full/clpr/clpr.pt` 复制到 `data/full/models/clpr.pt` 并重启服务。模型在常规车牌与黄牌分支分别与原识别网络融合，保留原有角点模型、检测器和首字复核。
 
 ## 环境
 

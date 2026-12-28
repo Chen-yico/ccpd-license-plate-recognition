@@ -35,6 +35,10 @@ data/*.7z
 # 清洗、划分、增强后的训练产物
 data/processed/
 data/full/
+/yellow/
+/data/GCLPD/
+/data/clpr_lmdb/
+/data/CLPD/
 data/results_stage3.json
 data/*.log
 data/train_full.log

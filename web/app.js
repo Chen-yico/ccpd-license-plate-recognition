@@ -128,6 +128,28 @@ function renderOverview(data) {
   table("metrics", rows);
   const years = Object.entries(data.datasets || {});
   const quality = Object.entries(data.enhancement || {});
+  $("yellow-panel").hidden = !data.yellow;
+  const scenes = data.balanced_scenes;
+  $("balanced-panel").hidden = !scenes;
+  if (scenes) {
+    const groups = [["原 CCPD", "all"], ["非皖牌", "other"], ["模糊", "ccpd_blur"],
+      ["低亮度", "dark"], ["过曝过暗", "ccpd_db"], ["新能源", "ccpd_green"],
+      ["黄牌", "yellow"], ["CLPD", "clpd"]];
+    table("balanced-results", [
+      ["场景", "车牌数", "加入前", "加入后", "纠正 / 误改"],
+      ...groups.filter(([, key]) => scenes[key]?.total).map(([label, key]) => {
+        const s = scenes[key];
+        return [label, s.total, pct(s.before / s.total), pct(s.after / s.total), `${s.gained} / ${s.lost}`];
+      }),
+    ]);
+  }
+  if (data.yellow) {
+    table("yellow-results", [
+      ["数据组", "车牌数", "原整牌", "新整牌", "新检出率"],
+      ...[["黄牌验证", data.yellow.val], ["黄牌补充", data.yellow.extra]].map(([label, s]) =>
+        [label, s.total, pct(s.before / s.total), pct(s.after / s.total), pct(s.det_after / s.total)]),
+    ]);
+  }
   $("checks").hidden = !years.length && !quality.length;
   $("year-panel").hidden = !years.length && !data.comparison;
   $("upgrade").hidden = !data.comparison;
@@ -274,6 +296,8 @@ async function boot() {
     const health = await fetch("/api/health").then((r) => r.json());
     $("status").classList.toggle("offline", !health.ok);
     $("status").textContent = health.ok ? (health.corners ? "识别模型已就绪" : "未加载角点模型") : "仅展示统计 · 缺少识别模型";
+    if (health.yellow) $("status").textContent = "黄牌与常规车牌模型已就绪";
+    if (health.balanced) $("status").textContent = "省份均衡模型已加载";
   } catch (err) {
     $("status").textContent = err.message;
   }

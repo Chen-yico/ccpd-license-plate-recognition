@@ -6,6 +6,7 @@ from torch import nn
 
 from lpr.ccpd import CHARS, LETTERS, PROVINCES
 from lpr.corners import CornerPredictor
+from lpr.province import load_province, refine
 from lpr.vision import needs_enhancement, rectify_plate
 
 BLANK = len(CHARS)
@@ -34,12 +35,30 @@ class PlateCNN(nn.Module):
         return self.head(self.features(x)).squeeze(2).transpose(1, 2)
 
 
+def load_balanced(path, device):
+    if not path.is_file():
+        return None
+    net = PlateCNN()
+    net.load_state_dict(torch.load(path, map_location="cpu", weights_only=True))
+    return net.to(device).eval()
+
+
+def combine_logits(old, new):
+    """Give the more confident view a larger vote, keeping both models involved."""
+    old_score = old.softmax(-1).amax(-1).mean(1,keepdim=True)
+    new_score = new.softmax(-1).amax(-1).mean(1,keepdim=True)
+    weight = (.48 + 1.8*(new_score-old_score)).clamp(.18,.86)
+    return torch.lerp(old,new,weight.unsqueeze(-1))
+
+
 class ContextOCR:
     def __init__(self, folder, device="cpu"):
         self.net = PlateCNN()
         self.net.load_state_dict(torch.load(folder/"plate_cnn.pt", weights_only=True, map_location="cpu"))
         self.net.to(device).eval()
         self.device = device
+        self.balanced = load_balanced(folder/"clpr.pt",device)
+        self.province = load_province(folder,device)
         self.corners = CornerPredictor(folder/"corners.pt")
         self.corners.net.to(device)
 
@@ -56,12 +75,15 @@ class ContextOCR:
             views.append(cv2.addWeighted(gray, 1.8, cv2.GaussianBlur(gray, (0, 0), 1.2), -.8, 0))
             views.append(cv2.createCLAHE(clipLimit=2., tileGridSize=(4, 2)).apply(gray))
         batch = torch.from_numpy(np.stack(views)).to(self.device).float()[:, None] / 255
-        logits = self.net(batch).mean(0)
+        logits = self.net(batch)
+        if self.balanced is not None:
+            logits = combine_logits(logits,self.balanced(batch))
+        logits = logits.mean(0)
         n = len(PROVINCES)
         logits[0, n:] = -torch.inf
         logits[1:, :n] = -torch.inf
         logits[1, n+len(LETTERS):] = -torch.inf
         logits[:7, BLANK] = -torch.inf
-        conf, ids = logits.softmax(1).max(1)
+        conf, ids = refine(self.province,batch,logits.softmax(1)).max(1)
         text = "".join(CHARS[i] for i in ids.tolist() if i != BLANK)
         return text, float(conf[:len(text)].mean())
